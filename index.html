@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nochebuena de los Doblado</title>
+<link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0e1c33;color:#f3eee2;font:600 18px/1.5 Nunito,sans-serif;text-align:center}
+main{max-width:760px;margin:auto;padding:16px}
+h1{font:700 2.6rem/1.1 'Mountains of Christmas',serif;color:#e8b64c}
+button,input{font:800 1.1rem Nunito,sans-serif;border-radius:12px;padding:14px 18px;margin:5px;border:2px solid #e8b64c}
+button{background:#17644a;color:#fff}button.r{background:#b3202e}
+.c{background:#182a47;border-radius:18px;padding:18px;margin:12px 0}
+.big{font-size:1.8rem;font-weight:800}
+#qr{display:inline-block;background:#fff;padding:12px}
+</style>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head><body><main><h1>Nochebuena de los Doblado</h1><div id="app"></div></main>
+<script>
+// PEGA AQUÍ la configuración de tu proyecto de Firebase
+const CFG={apiKey:"AIzaSyCwI6aZzYfBiMTnteWJXgycQ-c_B73Hqss",databaseURL:"https://nochebuena-de-los-doblado-default-rtdb.europe-west1.firebasedatabase.app"};
+
+const app=document.getElementById('app');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const btn=(t,f,c='')=>`<button class="${c}" onclick="${f}">${t}</button>`;
+const rnd=a=>a[Math.random()*a.length|0];
+const mix=a=>[...a].sort(()=>Math.random()-.5);
+const decks={},draw=(k,a)=>{if(!decks[k]?.length)decks[k]=mix(a);return decks[k].pop()};
+const get=k=>{try{return localStorage.getItem(k)}catch(e){}},put=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+let db,room,P={},ids=[];
+
+function start(){
+ if(!CFG.databaseURL){app.innerHTML='<p>Falta pegar la configuración de Firebase en index.html.</p>';return}
+ firebase.initializeApp(CFG);db=firebase.database();
+ const s=new URLSearchParams(location.search).get('s');
+ s?phone(s):host();
+}
+
+/* ---------- MÓVIL ---------- */
+let me=get('dob-id')||Math.random().toString(36).slice(2,9),S={},av='🎅';
+function phone(code){
+ put('dob-id',me);room=db.ref('salas/'+code);
+ room.child('players').on('value',x=>{P=x.val()||{};view()});
+ room.child('s').on('value',x=>{const n=x.val()||{};if(n.id!==S.id&&n.buzz===me)navigator.vibrate?.(600);S=n;S.sent=false;view()});
+}
+function view(){
+ if(!P[me]){if(document.getElementById('nom'))return;
+  app.innerHTML=`<p>Elige personaje</p>${['🎅','🤶','🧝','🦌','⛄','🐧','👼','🤴','🍪','🎄','🐻','⭐'].map(a=>btn(a,`av='${a}';sel.textContent=av`)).join('')}<div class="big" id="sel">${av}</div><input id="nom" maxlength="14" placeholder="Tu nombre">${btn('Unirme','join()','r')}`;return}
+ const msg=S.priv?.[me]||S.m||'Mira la pantalla principal';
+ const can=S.opts&&(!S.to||S.to[me])&&!S.sent;
+ app.innerHTML=`<p>${P[me].a} ${esc(P[me].n)} · ${P[me].p} pts</p><div class="c big">${msg}</div>`+(can?Object.entries(S.opts).map(([k,l])=>btn(l,`reply('${k}')`)).join(''):S.sent?'<p>Enviado</p>':'');
+}
+function join(){const n=nom.value.trim();if(n)room.child('players/'+me).set({n,a:av,p:0})}
+function reply(v){room.child('r/'+me).set({id:S.id,v});S.sent=true;view()}
+
+/* ---------- PANTALLA PRINCIPAL ---------- */
+let step=0,onR,timer,code=get('dob-sala')||Math.random().toString(36).slice(2,7),G={};
+const N=i=>P[i]?P[i].a+' '+esc(P[i].n):'';
+const opts=l=>Object.fromEntries(l.map(i=>[i,N(i)]));
+const win=(i,n=1)=>room.child('players/'+i+'/p').transaction(p=>(p||0)+n);
+function send(tv,data={},cb){step=Date.now();onR=cb;room.child('s').set({id:step,...data});app.innerHTML=tv+'<p>'+btn('Menú','menu()')+'</p>'}
+function host(){
+ put('dob-sala',code);room=db.ref('salas/'+code);
+ room.child('players').on('value',x=>{P=x.val()||{};ids=Object.keys(P);if(G.lobby)menu()});
+ room.child('r').on('value',x=>{const r={};for(const[k,a]of Object.entries(x.val()||{}))if(a.id===step)r[k]=a.v;if(Object.keys(r).length)onR?.(r)});
+ menu();
+}
+function menu(){
+ clearInterval(timer);G={lobby:true};
+ send('',{m:'Esperando al siguiente juego…'});
+ app.innerHTML=`<div id="qr"></div><p>Escanead para jugar</p><div class="c">${ids.map(i=>N(i)+' · '+P[i].p+' pts').join('<br>')||'Aún no hay nadie'}</div>`+
+ [['🕵️ Grinch Impostor','imp'],['🏆 Más probable','prob'],['🧠 Trivial','tri'],['🎭 Mímica y tabú','mim'],['💣 Bomba','bomb'],['🎬 Emojis','emo']].map(g=>btn(g[0],`go(${g[1]})`)).join('')+'<br>'+btn('Vaciar sala',"confirm('¿Borrar jugadores y puntos?')&&room.child('players').remove()",'r');
+ new QRCode(qr,{text:location.href.split(/[?#]/)[0]+'?s='+code,width:220,height:220});
+}
+function go(f){if(ids.length<3)return alert('Hacen falta al menos 3 jugadores');G={};f()}
+const all=(r,l)=>l.every(i=>i in r);
+const card=(t,x)=>`<h2>${t}</h2><div class="c big">${x}</div>`;
+
+function imp(){
+ const w=draw('w',['Turrón','Reno','Belén','Polvorón','Zambomba','Muérdago','Chimenea','Roscón','Campanadas','Lotería','Pavo','Trineo','Villancico','Aguinaldo','Langostinos','Mazapán','Cabalgata','Nieve']),g=rnd(ids);
+ const priv=Object.fromEntries(ids.map(i=>[i,i===g?'Eres el Grinch 💚 ¡Disimula!':'Palabra: '+w]));
+ send(card('🕵️ Grinch Impostor',`Empieza ${N(rnd(ids))}. Dos rondas, una palabra cada uno.`)+btn('Votar','vote()','r'),{priv});
+ window.vote=()=>send(card('Votad en el móvil','¿Quién es el Grinch?'),{priv,opts:opts(ids)},r=>{
+  if(!all(r,ids))return;onR=null;
+  const n={};Object.values(r).forEach(v=>n[v]=(n[v]||0)+1);
+  const top=Math.max(...Object.values(n)),caught=n[g]===top&&Object.values(n).filter(x=>x===top).length===1;
+  caught?ids.filter(i=>i!==g).forEach(i=>win(i)):win(g,3);
+  send(card(caught?'¡Pillado!':'Gana el Grinch',`Era ${N(g)}<br>La palabra: ${w}`)+btn('Otra ronda','imp()'));
+ });
+}
+
+function prob(){
+ const q=draw('p',['se coma el último polvorón a escondidas','se duerma antes de las doce','llegue tarde a la cena','acabe cantando villancicos a gritos','olvide dónde escondió los regalos','queme la cena','gane la lotería y no lo cuente','llore con un anuncio de Navidad','repita plato tres veces','mire el móvil toda la cena','reutilice un regalo','sobreviva a un apocalipsis zombi','se escaquee de fregar']);
+ const t=`¿Quién es más probable que ${q}?`;
+ send(card('🏆 Votad',t),{m:t,opts:opts(ids)},r=>{
+  if(!all(r,ids))return;onR=null;
+  const n={};Object.values(r).forEach(v=>n[v]=(n[v]||0)+1);
+  const top=Math.max(...Object.values(n)),w=Object.keys(n).filter(i=>n[i]===top);w.forEach(i=>win(i));
+  send(card(w.map(N).join(' y '),`${top} voto(s)`)+btn('Siguiente','prob()'));
+ });
+}
+
+const Q=`¿Dónde nació la tradición moderna del árbol de Navidad?|Alemania|Noruega|Italia
+¿Qué día es el sorteo de la Lotería de Navidad?|22 dic|24 dic|6 ene
+¿Quién escribió «Cuento de Navidad»?|Dickens|Andersen|Twain
+¿Qué localidad es famosa por su turrón?|Jijona|Estepa|Toro
+¿Qué pueblo es famoso por sus mantecados?|Estepa|Jijona|Osuna
+¿Cuál es la capital de Australia?|Canberra|Sídney|Melbourne
+¿Cuál es el planeta más grande?|Júpiter|Saturno|Neptuno
+¿En qué año pisamos la Luna?|1969|1959|1972
+¿Qué provincia produce más aceite de oliva?|Jaén|Córdoba|Sevilla
+¿Cuál es el símbolo químico del oro?|Au|Ag|Or
+¿Dónde está la aldea de Papá Noel en Finlandia?|Rovaniemi|Helsinki|Turku
+¿Qué día son los Santos Inocentes?|28 dic|26 dic|30 dic`.split('\n').map(l=>l.split('|'));
+const teams=['🔴 Turrón','🟢 Mazapán'];
+function tri(){const m=mix(ids);G={t:[m.filter((_,i)=>i%2==0),m.filter((_,i)=>i%2)],s:[0,0],k:0};ask()}
+function ask(){
+ const k=G.k%2,T=G.t[k];
+ if(G.k==10){const d=G.s[0]-G.s[1];if(d)G.t[d>0?0:1].forEach(i=>win(i,2));return send(card(d?'Gana '+teams[d>0?0:1]:'Empate',G.s.join(' a '))+btn('Otra','tri()'))}
+ const [q,ok,...bad]=draw('q',Q),o=mix([ok,...bad]);
+ send(card(teams[k],q)+`<p>${T.map(N).join(', ')} · ${G.s.join(' a ')}</p>`,{m:q,to:opts(T),opts:{...o}},r=>{
+  if(!all(r,T))return;onR=null;
+  const n=[0,0,0];T.forEach(i=>n[r[i]]++);
+  const hit=n[o.indexOf(ok)]>T.length/2;if(hit)G.s[k]++;G.k++;
+  send(card(hit?'¡Correcto!':'Fallo','Respuesta: '+ok)+btn('Siguiente','ask()'));
+ });
+}
+
+let turn=-1;
+function mim(){
+ const a=ids[++turn%ids.length];
+ const c=draw('m',['Montar el árbol','Atragantarse con las uvas','Solo en casa','Titanic','El Rey León','Cortar jamón','Comer un polvorón','Papá Noel atascado en la chimenea','Regalo que no te gusta','Pelar langostinos','Turrón (tabú: dulce, almendra, Navidad)','Campanadas (tabú: uvas, reloj, año)','Belén (tabú: Jesús, portal, figuras)']);
+ send(card('🎭 Actúa '+N(a),'<span id="t">45</span> s')+'<p>Toca quién ha acertado:</p>'+ids.filter(i=>i!==a).map(i=>btn(N(i),`hit('${i}','${a}')`)).join('')+btn('Nadie','mim()','r'),{priv:{[a]:c+'<br><small>Sin hablar. Si pone tabú, descríbelo sin decir esas palabras.</small>'}});
+ let s=45;clearInterval(timer);timer=setInterval(()=>{const e=document.getElementById('t');if(!e||--s<0)return clearInterval(timer);e.textContent=s},1000);
+}
+function hit(i,a){win(i);win(a);mim()}
+
+function bomb(){G={l:Object.fromEntries(ids.map(i=>[i,2])),h:rnd(ids)};fuse()}
+function fuse(){
+ const alive=ids.filter(i=>G.l[i]>0);
+ if(alive.length<2){win(alive[0],3);return send(card('Superviviente',N(alive[0]))+btn('Otra','bomb()'))}
+ if(!G.l[G.h])G.h=rnd(alive);
+ const c=draw('c',['Cosas de la cena de Nochebuena','Figuras del belén','Películas navideñas','Juguetes','Pueblos de Andalucía','Dulces navideños','Cosas rojas','Cantantes españoles','Frutas']);
+ const end=Date.now()+20000+Math.random()*30000;
+ const pass=()=>send(card('💣 '+c,'La tiene '+N(G.h)),{m:c,priv:{[G.h]:'💣 ¡La tienes!<br>'+c},buzz:G.h,to:{[G.h]:1},opts:{x:'Ya he dicho una, pasar'}},r=>{
+  if(!r[G.h])return;const a=ids.filter(i=>G.l[i]>0);G.h=a[(a.indexOf(G.h)+1)%a.length];pass()});
+ clearInterval(timer);timer=setInterval(()=>{if(Date.now()<end)return;clearInterval(timer);G.l[G.h]--;
+  send(card('💥 ¡Boom!',N(G.h)+' pierde una vida')+btn('Seguir','fuse()'),{m:'💥 ¡Boom!'})},300);
+ pass();
+}
+
+function emo(){
+ const all4=[['🏠👦🪤','Solo en casa'],['💚👹🎁','El Grinch'],['🚂❄️🎅','Polar Express'],['🎃💀🎄','Pesadilla antes de Navidad'],['🐟🍻👀','Los peces en el río'],['🫏🛣️🎶','Mi burrito sabanero'],['🥁👦🎶','El tamborilero'],['❤️🇬🇧✈️','Love Actually'],['🌃🕊️😌','Noche de paz']];
+ const [e,ok]=draw('e',all4),o=mix([ok,...mix(all4.map(x=>x[1]).filter(x=>x!==ok)).slice(0,3)]);
+ send(card('🎬 ¿Qué es?',e),{m:e,opts:{...o}},r=>{
+  if(!all(r,ids))return;onR=null;
+  const w=ids.filter(i=>o[r[i]]===ok);w.forEach(i=>win(i));
+  send(card(ok,'Aciertan: '+(w.map(N).join(', ')||'nadie'))+btn('Siguiente','emo()'));
+ });
+}
+start();
+</script></body></html>
