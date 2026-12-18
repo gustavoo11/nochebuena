@@ -33,6 +33,17 @@ button{background:#17644a;color:#fff}button.r{background:#b3202e}
 .side{position:fixed;top:12px;bottom:12px;width:140px;overflow:auto}.izq{left:8px}.der{right:8px}
 .side div{background:#182a47;border-radius:14px;margin-bottom:8px;border:3px solid transparent}.side .hold{border-color:#e8b64c}.side .out{opacity:.4}.side .f{width:3em;height:3.75em}
 @media(max-width:1080px){.side{position:static;display:inline-block;vertical-align:top;margin:4px}}
+.pg{position:relative;height:9em}.pg .ball,.court .bk{position:absolute;font-size:2.4rem}
+.ball{left:50%;bottom:-1.3em;transform:translateX(-50%);animation:shoot .7s ease-out forwards}
+@keyframes shoot{to{left:var(--x);bottom:48%;transform:translateX(-50%) scale(.6) rotate(540deg)}}
+.kpr{position:absolute;left:50%;bottom:8%;font-size:2.8rem;transform:translateX(-50%);animation:dive .6s .2s ease-out forwards}
+@keyframes dive{to{left:var(--x);transform:translateX(-50%) rotate(var(--r))}}
+.court{position:relative;height:13em;max-width:440px;margin:10px auto;background:#22385c;border-radius:14px;overflow:hidden}
+.hoop{position:absolute;left:62%;top:28%;width:5em;height:.5em;background:#f08a24;border-radius:4px}.bb{position:absolute;left:calc(62% + 4.7em);top:8%;height:6.5em;width:.6em;background:#fff}
+.court .bk{left:5%;bottom:0;animation:var(--an) 1.2s ease-out forwards}
+@keyframes sc{0%{left:5%;bottom:0}55%{left:64%;bottom:72%}62%{left:66%;bottom:60%}100%{left:66%;bottom:2%}}
+@keyframes rim{0%{left:5%;bottom:0}55%{left:64%;bottom:72%}75%{left:80%;bottom:92%}100%{left:92%;bottom:0}}
+@keyframes mi{0%{left:5%;bottom:0}60%{left:38%;bottom:60%}100%{left:48%;bottom:0}}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -70,7 +81,12 @@ function phone(code){
  room.child('s').on('value',x=>{const n=x.val()||{};if(n.id!==S.id){taps=0;if(n.buzz===me)navigator.vibrate?.(600)}S=n;S.sent=false;view()});
 }
 const list=()=>'<p>Ya están dentro:</p><div class="c fam">'+(Object.keys(P).map(N).join('<br>')||'Nadie todavía')+'</div>';
+let bpos=0;
+function barUI(){const sp=S.sp||1500,t0=performance.now();
+ app.innerHTML=`<p>${S.priv?.[me]||''}</p><div id="bar" style="position:relative;height:64px;background:#22385c;border-radius:12px;margin:24px 0"><div style="position:absolute;left:38%;width:24%;top:0;bottom:0;background:#2e9e6b99"></div><div id="mk" style="position:absolute;top:-8px;bottom:-8px;width:12px;background:#e8b64c;border-radius:6px"></div></div><button class="r" style="width:100%;padding:34px;font-size:2rem" onclick="reply(Math.round(bpos))">🏀 ¡TIRAR!</button>`;
+ (function lp(){const m=document.getElementById('mk');if(!m)return;const ph=((performance.now()-t0)/sp)%2;bpos=(ph<1?ph:2-ph)*100;m.style.left='calc('+bpos+'% - 6px)';requestAnimationFrame(lp)})()}
 function view(){
+ if(S.bar&&S.to&&S.to[me]&&!S.sent){if(!document.getElementById('mk'))barUI();return}
  if(!P[me]){if(document.getElementById('nom')){others.innerHTML=list();return}
   app.innerHTML=`<p>Elige personaje</p><div class="fam">${Object.entries(FAM).map(([k,n])=>btn(ic(k)+'<br>'+n,`av='${k}';sel.innerHTML=ic(av);nom.value='${n}'`)).join('')}</div>${['🎅','🤶','🧝','🦌','⛄','🐧','👼','🤴','🍪','🎄','🐻','⭐'].map(a=>btn(a,`av='${a}';sel.innerHTML=ic(av)`)).join('')}<div class="big" id="sel">${av}</div><input id="nom" maxlength="14" placeholder="Tu nombre">${btn('Unirme','join()','r')}<div id="others">${list()}</div>`;return}
  if(S.tap){app.innerHTML=`<p>${ic(P[me].a)} ${esc(P[me].n)}</p><div class="c big" id="tc">${taps}/${META}</div><button id="tapb" class="r" onpointerdown="tap(event)">${taps>=META?'🏁 ¡Meta!':'¡DALE! 👆'}</button>`;return}
@@ -98,12 +114,13 @@ function menu(){
  clearInterval(timer);clearTimeout(tk);G={lobby:true};
  send('',{m:'Esperando al siguiente juego…'});
  app.innerHTML=`<div id="qr"></div><p>Escanead para jugar</p><div class="c fam">${ids.map(i=>N(i)+' · '+P[i].p+' pts').join('<br>')||'Aún no hay nadie'}</div>`+
- [['🕵️ Grinch Impostor','imp'],['🏆 Más probable','prob'],['🧠 Trivial','tri'],['🎭 Mímica y tabú','mim'],['💣 Bomba','bomb'],['🎬 Emojis','emo'],['🏁 Carrera 100 m','race'],['⚽ Penaltis','fut']].map(g=>btn(g[0],`go(${g[1]})`)).join('')+'<br>'+btn('Vaciar sala',"confirm('¿Borrar jugadores y puntos?')&&room.child('players').remove()",'r')+'<p><small>Versión 11 · mínimo 2 jugadores</small></p>';
+ [['🕵️ Grinch Impostor','imp'],['🏆 Más probable','prob'],['🧠 Trivial','tri'],['🎭 Mímica y tabú','mim'],['💣 Bomba','bomb'],['🎬 Emojis','emo'],['🏁 Carrera 100 m','race'],['⚽ Penaltis','fut'],['🏀 Baloncesto','bas']].map(g=>btn(g[0],`go(${g[1]})`)).join('')+'<br>'+btn('Vaciar sala',"confirm('¿Borrar jugadores y puntos?')&&room.child('players').remove()",'r')+'<p><small>Versión 12 · mínimo 2 jugadores</small></p>';
  new QRCode(qr,{text:location.href.split(/[?#]/)[0]+'?s='+code,width:220,height:220});
 }
 function go(f){if(ids.length<2)return alert('Hacen falta al menos 2 jugadores');const [t,steps]=INTRO[f.name];window.run=()=>{G={};f()};
  send(`<h2 class="pop">${t}</h2>`+steps.map((x,i)=>`<div class="c pop" style="animation-delay:${.6+i*1.1}s">${i+1}. ${x}</div>`).join('')+btn('¡Empezar!','run()','r'),{m:'Cómo se juega a<br>'+t+'<br><small>Mirad la pantalla</small>'})}
 const INTRO={
+bas:['🏀 Baloncesto · Torneo',['🏆 Eliminatorias 1 contra 1 (si sois impares, alguien pasa directo)','📱 Si te toca, pulsa TIRAR cuando la barra esté en la zona verde','🏀 Gana quien enceste 5 canastas primero. La barra va cada vez más rápido','⭐ Campeón +5 · finalista +3 · semifinalistas +1']],
 imp:['🕵️ Grinch Impostor',['📱 Todos ven una palabra secreta en el móvil, menos el Grinch','🗣️ Por turnos, cada uno da una pista de una palabra','🗳️ Votad quién es el Grinch']],
 prob:['🏆 ¿Quién es más probable…?',['❓ Sale una pregunta','📱 Todos votan en secreto','😂 Se descubre el más votado (no da puntos)']],
 tri:['🧠 Trivial',['👥 Dos equipos al azar, 10 preguntas','⏳ El equipo de turno tiene 20 segundos','⭐ Cada acierto suma 1 punto a sus miembros']],
@@ -270,9 +287,9 @@ const DIRS={a:'⬅️ Izquierda',b:'⬆️ Centro',c:'➡️ Derecha'};
 const rn=s=>({2:'🏆 Final',4:'Semifinales',8:'Cuartos de final',16:'Octavos de final'}[s]||'Ronda de '+s);
 const pairUp=l=>{const p=[];for(let i=0;i<l.length;i+=2)p.push([l[i],l[i+1]]);return p};
 const gl=x=>G.M.g[x].filter(Boolean).length;
-function fut(){
+function fut(k='f'){
  const p=mix(ids),size=2**Math.ceil(Math.log2(p.length)),by=size-p.length;
- G.T={p:mix([...p.slice(0,by).map(x=>[x,null]),...pairUp(p.slice(by))]),w:[],m:0,res:[]};
+ G.T={k,p:mix([...p.slice(0,by).map(x=>[x,null]),...pairUp(p.slice(by))]),w:[],m:0,res:[]};
  tour();
 }
 function tour(){
@@ -283,12 +300,13 @@ function tour(){
   T.p=pairUp(T.w);T.w=[];T.m=0;T.res=[];
  }
  const [a,b]=T.p[T.m],nm=rn(T.p.length*2);
- send(`<h2>⚽ ${nm}</h2>`+T.p.map((q,i)=>{const r=T.res[i];
-  return `<div class="c${i==T.m?' nx':''}">`+(r&&r.bye?N(q[0])+' pasa directo':N(q[0])+' 🆚 '+N(q[1])+(r?'<br>✅ '+N(r.w)+' ('+r.s+')':''))+'</div>'}).join('')+btn('⚽ Jugar','match()','r'),
+ send(`<h2>${T.k=='b'?'🏀':'⚽'} ${nm}</h2>`+T.p.map((q,i)=>{const r=T.res[i];
+  return `<div class="c${i==T.m?' nx':''}">`+(r&&r.bye?N(q[0])+' pasa directo':N(q[0])+' 🆚 '+N(q[1])+(r?'<br>✅ '+N(r.w)+' ('+r.s+')':''))+'</div>'}).join('')+btn((T.k=='b'?'🏀':'⚽')+' Jugar','match()','r'),
   {m:'⚽ '+nm+'<br>Siguiente: '+N(a)+' 🆚 '+N(b)});
 }
 function nextT(){G.T.m++;tour()}
 function match(){
+ if(G.T.k=='b')return bmatch();
  const [a,b]=G.T.p[G.T.m],f=Math.random()<.5;
  G.M={a,b,o:f?[a,b]:[b,a],g:{[a]:[],[b]:[]}};
  shot();
@@ -310,8 +328,8 @@ function resolve(k,g,kd,gd){
  const M=G.M,goal=kd!==gd;M.g[k].push(goal);
  ac=ac||new AudioContext();ac.resume();
  if(goal)[523,659,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,.25,'square',.12),700+i*110));else setTimeout(()=>tone(110,.45,'sawtooth',.2),700);
- const zones=Object.keys(DIRS).map(z=>`<div class="zn">${gd===z?'<span class="kp">🧤</span>':''}${kd===z?'<span class="bl">⚽</span>':''}</div>`).join('');
- send(`<h2>${goal?'⚽ ¡GOOOOL!':'🧤 ¡PARADÓN!'}</h2><div class="goal">${zones}</div>`+board(),
+ const px={a:'16%',b:'50%',c:'84%'},rt={a:'-70deg',b:'0deg',c:'70deg'},anim=`<span class="kpr" style="--x:${px[gd]};--r:${rt[gd]}">🧤</span><span class="ball" style="--x:${px[kd]}">⚽</span>`;
+ send(`<h2 class="pop" style="animation-delay:.7s">${goal?'⚽ ¡GOOOOL!':'🧤 ¡PARADÓN!'}</h2><div class="goal pg">${anim}</div>`+board(),
   {m:goal?'⚽ ¡GOOOL de '+N(k)+'!':'🧤 ¡Paradón de '+N(g)+'!',priv:{[k]:goal?'⚽ ¡GOOOL!':'😬 ¡Te lo han parado!',[g]:goal?'😬 Gol en contra':'🧤 ¡PARADÓN!'}});
  const a=M.a,b=M.b,ga=gl(a),gb=gl(b),ta=M.g[a].length,tb=M.g[b].length;let w=null;
  if(ta>=5&&tb>=5){if(ta==tb){if(ga!=gb)w=ga>gb?a:b;else if(ta>=12)w=rnd([a,b])}}
@@ -320,11 +338,33 @@ function resolve(k,g,kd,gd){
 }
 function endM(w){
  const M=G.M,T=G.T,l=w==M.a?M.b:M.a,slots=T.p.length*2;
- T.w.push(w);T.res[T.m]={w,s:gl(w)+'-'+gl(l)};
+ T.w.push(w);T.res[T.m]={w,s:(G.T.k=='b'?M.s[w]+'-'+M.s[l]:gl(w)+'-'+gl(l))};
  if(slots==2){win(w,5);win(l,3);ac=ac||new AudioContext();ac.resume();[523,659,784,1047,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,.25,'square',.12),i*150));
-  return send('<h2>🏆 ¡CAMPEÓN!</h2><div class="c big pop">'+N(w)+'</div>'+board()+'<p>🥇 '+N(w)+' +5 · 🥈 '+N(l)+' +3</p>'+btn('Otro torneo','fut()','r'),{m:'🏆 ¡Campeón: '+N(w)+'!'})}
+  return send('<h2>🏆 ¡CAMPEÓN!</h2><div class="c big pop">'+N(w)+'</div>'+bd()+'<p>🥇 '+N(w)+' +5 · 🥈 '+N(l)+' +3</p>'+btn('Otro torneo',"fut('"+G.T.k+"')",'r'),{m:'🏆 ¡Campeón: '+N(w)+'!'})}
  if(slots==4)win(l,1);
- send('<h2>✅ Gana '+N(w)+'</h2>'+board()+(slots==4?'<p><small>'+N(l)+' se lleva +1 por llegar a semifinales</small></p>':'')+btn('Continuar','nextT()','r'),{m:'✅ Gana '+N(w)});
+ send('<h2>✅ Gana '+N(w)+'</h2>'+bd()+(slots==4?'<p><small>'+N(l)+' se lleva +1 por llegar a semifinales</small></p>':'')+btn('Continuar','nextT()','r'),{m:'✅ Gana '+N(w)});
+}
+/* ---------- BALONCESTO: TORNEO ---------- */
+const bd=()=>G.T.k=='b'?bboard():board();
+function bboard(){const M=G.M;return '<div class="c">'+[M.a,M.b].map(x=>N(x)+' · <b class="big">'+M.s[x]+'</b> 🏀').join('<hr>')+'</div>'}
+function bas(){fut('b')}
+function bmatch(){const [a,b]=G.T.p[G.T.m];G.M={a,b,s:{[a]:0,[b]:0},n:0,o:Math.random()<.5?[a,b]:[b,a]};bshot()}
+function bshot(){
+ const M=G.M,k=M.o[M.n%2],sp=Math.max(650,1500-Math.floor(M.n/2)*120);let s=15,d=0;
+ const go=v=>{if(d)return;d=1;clearInterval(timer);bres(k,v)};
+ send(`<h2>🏀 Tira ${N(k)}</h2>`+bboard()+`<div class="c">Mira tu móvil, ${N(k)}<br>⏳ <span id="t">${s}</span> s</div><p><small>Primero a 5 canastas</small></p>`,
+  {m:'🏀 Tira '+N(k)+'<br><small>Espera tu turno</small>',priv:{[k]:'🏀 ¡Tu turno!<br><small>Pulsa cuando la barra esté en el verde</small>'},to:{[k]:1},bar:1,sp},r=>{if(k in r)go(r[k])});
+ clearInterval(timer);timer=setInterval(()=>{const e=document.getElementById('t');if(e)e.textContent=--s;if(s<=0)go(0)},1000);
+}
+function bres(k,v){
+ const M=G.M,dd=Math.abs(+v-50),res=dd<=12?'sc':dd<=22?'rim':'mi';ac=ac||new AudioContext();ac.resume();
+ if(res=='sc'){M.s[k]++;[880,740,988].forEach((x,i)=>setTimeout(()=>tone(x,.2,'triangle',.2),700+i*90))}else setTimeout(()=>tone(res=='rim'?160:90,.35,'sawtooth',.2),res=='rim'?800:900);
+ M.n++;
+ const t=res=='sc'?'🎯 ¡CANASTA!':res=='rim'?'😬 ¡Rebota en el aro!':'🙈 ¡Fallo!';
+ send(`<h2 class="pop" style="animation-delay:.9s">${t}</h2><div class="court"><div class="hoop"></div><div class="bb"></div><span class="bk" style="--an:${res}">🏀</span></div>`+bboard(),{m:t+'<br>'+N(k)});
+ const a=M.a,b=M.b;let w=null;
+ if(M.s[k]>=5)w=k;else if(M.n>=40)w=M.s[a]==M.s[b]?rnd([a,b]):M.s[a]>M.s[b]?a:b;
+ clearTimeout(tk);tk=setTimeout(()=>w?endM(w):bshot(),3600);
 }
 start();
 </script></body></html>
